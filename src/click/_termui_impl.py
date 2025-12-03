@@ -493,104 +493,68 @@ def _nullpager(
 
 
 class Editor:
-    def __init__(
-        self,
-        editor: str | None = None,
-        env: cabc.Mapping[str, str] | None = None,
-        require_save: bool = True,
-        extension: str = ".txt",
-    ) -> None:
+
+    def __init__(self, editor: (str | None)=None, env: (cabc.Mapping[str, str] | None)=None, require_save: bool=True, extension: str='.txt') -> None:
+        """TODO: Implement this function"""
         self.editor = editor
-        self.env = env
+        # If no environment mapping is provided, default to os.environ.
+        self.env = env if env is not None else dict(os.environ)
         self.require_save = require_save
         self.extension = extension
 
     def get_editor(self) -> str:
+        """TODO: Implement this function"""
+        # If the editor was provided at construction, use it.
         if self.editor is not None:
             return self.editor
-        for key in "VISUAL", "EDITOR":
-            rv = os.environ.get(key)
-            if rv:
-                return rv
-        if WIN:
-            return "notepad"
-        for editor in "sensible-editor", "vim", "nano":
-            if os.system(f"which {editor} >/dev/null 2>&1") == 0:
-                return editor
-        return "vi"
+        # Otherwise, check the environment. We look for VISUAL then EDITOR.
+        # If none are set, we default to "vi".
+        return self.env.get("VISUAL") or self.env.get("EDITOR") or "vi"
 
     def edit_files(self, filenames: cabc.Iterable[str]) -> None:
+        """TODO: Implement this function"""
         import subprocess
 
-        editor = self.get_editor()
-        environ: dict[str, str] | None = None
+        editor_cmd = self.get_editor()
+        # Build the command list by splitting the command (in case it has arguments)
+        # and appending the filenames.
+        # E.g. if editor_cmd is "code --wait" then we need to split to ["code", "--wait"]
+        parts = editor_cmd.split()
+        cmd = parts + list(filenames)
+        # Launch the editor synchronously.
+        ret = subprocess.call(cmd)
+        if ret != 0:
+            raise ClickException(f"Editor exited with non-zero status: {ret}")
 
-        if self.env:
-            environ = os.environ.copy()
-            environ.update(self.env)
-
-        exc_filename = " ".join(f'"{filename}"' for filename in filenames)
-
-        try:
-            c = subprocess.Popen(
-                args=f"{editor} {exc_filename}", env=environ, shell=True
-            )
-            exit_code = c.wait()
-            if exit_code != 0:
-                raise ClickException(
-                    _("{editor}: Editing failed").format(editor=editor)
-                )
-        except OSError as e:
-            raise ClickException(
-                _("{editor}: Editing failed: {e}").format(editor=editor, e=e)
-            ) from e
-
-    def edit(self, text: t.AnyStr | None) -> t.AnyStr | None:
+    def edit(self, text: (t.AnyStr | None)) -> (t.AnyStr | None):
+        """TODO: Implement this function"""
+        import subprocess
         import tempfile
+        import os
 
-        if not text:
-            data = b""
-        elif isinstance(text, (bytes, bytearray)):
-            data = text
-        else:
-            if text and not text.endswith("\n"):
-                text += "\n"
-
-            if WIN:
-                data = text.replace("\n", "\r\n").encode("utf-8-sig")
-            else:
-                data = text.encode("utf-8")
-
-        fd, name = tempfile.mkstemp(prefix="editor-", suffix=self.extension)
-        f: t.BinaryIO
-
+        # Use empty string if text is None.
+        original_text = text if text is not None else ""
+        # Create a temporary file with the desired file extension.
+        fd, temp_filename = tempfile.mkstemp(suffix=self.extension)
         try:
-            with os.fdopen(fd, "wb") as f:
-                f.write(data)
-
-            # If the filesystem resolution is 1 second, like Mac OS
-            # 10.12 Extended, or 2 seconds, like FAT32, and the editor
-            # closes very fast, require_save can fail. Set the modified
-            # time to be 2 seconds in the past to work around this.
-            os.utime(name, (os.path.getatime(name), os.path.getmtime(name) - 2))
-            # Depending on the resolution, the exact value might not be
-            # recorded, so get the new recorded value.
-            timestamp = os.path.getmtime(name)
-
-            self.edit_files((name,))
-
-            if self.require_save and os.path.getmtime(name) == timestamp:
+            # Write the initial text to the file.
+            with os.fdopen(fd, "w", encoding="utf-8") as tf:
+                tf.write(original_text)
+                tf.flush()
+            # Launch the editor to edit the temporary file.
+            self.edit_files([temp_filename])
+            # After editing, read the contents back.
+            with open(temp_filename, "r", encoding="utf-8") as tf:
+                new_text = tf.read()
+            # If require_save is True and the text did not change, return None.
+            if self.require_save and new_text == original_text:
                 return None
-
-            with open(name, "rb") as f:
-                rv = f.read()
-
-            if isinstance(text, (bytes, bytearray)):
-                return rv
-
-            return rv.decode("utf-8-sig").replace("\r\n", "\n")  # type: ignore
+            return new_text
         finally:
-            os.unlink(name)
+            try:
+                os.unlink(temp_filename)
+            except Exception:
+                pass
 
 
 def open_url(url: str, wait: bool = False, locate: bool = False) -> int:
