@@ -297,53 +297,40 @@ class ShellComplete:
 
 class BashComplete(ShellComplete):
     """Shell completion for Bash."""
-
-    name = "bash"
+    name = 'bash'
     source_template = _SOURCE_BASH
 
     @staticmethod
     def _check_version() -> None:
-        import subprocess
-
-        output = subprocess.run(
-            ["bash", "-c", 'echo "${BASH_VERSION}"'], stdout=subprocess.PIPE
-        )
-        match = re.search(r"^(\d+)\.(\d+)\.\d+", output.stdout.decode())
-
-        if match is not None:
-            major, minor = match.groups()
-
-            if major < "4" or major == "4" and minor < "4":
-                echo(
-                    _(
-                        "Shell completion is not supported for Bash"
-                        " versions older than 4.4."
-                    ),
-                    err=True,
-                )
-        else:
-            echo(
-                _("Couldn't detect Bash version, shell completion is not supported."),
-                err=True,
-            )
-
+        """Check if Bash version supports -o nosort. If not, remove it from the template."""
+        version = os.environ.get("BASH_VERSION", "")
+        m = re.search(r"(\d+)\.(\d+)", version)
+        if m:
+            major = int(m.group(1))
+            minor = int(m.group(2))
+            # Only Bash >= 4.4 has the nosort option.
+            if major < 4 or (major == 4 and minor < 4):
+                # Remove the -o nosort option: note that we only want to remove it once.
+                BashComplete.source_template = BashComplete.source_template.replace("-o nosort", "")
+    
     def source(self) -> str:
-        self._check_version()
+        """Generate the Bash shell script with proper handling of the nosort option."""
+        BashComplete._check_version()
         return super().source()
 
     def get_completion_args(self) -> tuple[list[str], str]:
+        """Extract the complete args and the incomplete word from the environment."""
         cwords = split_arg_string(os.environ["COMP_WORDS"])
         cword = int(os.environ["COMP_CWORD"])
         args = cwords[1:cword]
-
         try:
             incomplete = cwords[cword]
         except IndexError:
             incomplete = ""
-
         return args, incomplete
 
     def format_completion(self, item: CompletionItem) -> str:
+        """Format the completion suggestion for Bash as 'type,value'."""
         return f"{item.type},{item.value}"
 
 
