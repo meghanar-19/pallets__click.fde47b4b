@@ -1082,20 +1082,11 @@ class Command:
 
     def format_help_text(self, ctx: Context, formatter: HelpFormatter) -> None:
         """Writes the help text to the formatter if it exists."""
-        if self.help is not None:
-            # truncate the help text to the first form feed
-            text = inspect.cleandoc(self.help).partition("\f")[0]
-        else:
-            text = ""
-
-        if self.deprecated:
-            text = _("(Deprecated) {text}").format(text=text)
-
-        if text:
+        if self.help:
+            help_text = inspect.cleandoc(self.help)
             formatter.write_paragraph()
-
             with formatter.indentation():
-                formatter.write_text(text)
+                formatter.write_text(help_text)
 
     def format_options(self, ctx: Context, formatter: HelpFormatter) -> None:
         """Writes all the options into the formatter if they exist."""
