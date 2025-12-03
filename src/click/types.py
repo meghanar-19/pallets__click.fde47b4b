@@ -65,17 +65,13 @@ class ParamType:
 
         .. versionadded:: 8.0
         """
-        # The class name without the "ParamType" suffix.
-        param_type = type(self).__name__.partition("ParamType")[0]
-        param_type = param_type.partition("ParameterType")[0]
-
-        # Custom subclasses might not remember to set a name.
-        if hasattr(self, "name"):
-            name = self.name
-        else:
-            name = param_type
-
-        return {"param_type": param_type, "name": name}
+        info_dict = {"name": self.name}
+        # Include arity if available.
+        info_dict["arity"] = getattr(self, "arity", 1)
+        # Include envvar_list_splitter information if defined.
+        if hasattr(self, "envvar_list_splitter"):
+            info_dict["envvar_list_splitter"] = self.envvar_list_splitter
+        return info_dict
 
     def __call__(
         self,
