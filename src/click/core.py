@@ -1371,12 +1371,8 @@ class Command:
             echo(_("Aborted!"), file=sys.stderr)
             sys.exit(1)
 
-    def _main_shell_completion(
-        self,
-        ctx_args: cabc.MutableMapping[str, t.Any],
-        prog_name: str,
-        complete_var: str | None = None,
-    ) -> None:
+    def _main_shell_completion(self, ctx_args: cabc.MutableMapping[str, t.Any],
+        prog_name: str, complete_var: str | None = None) -> None:
         """Check if the shell is asking for tab completion, process
         that, then exit early. Called from :meth:`main` before the
         program is invoked.
@@ -1389,19 +1385,29 @@ class Command:
         .. versionchanged:: 8.2.0
             Dots (``.``) in ``prog_name`` are replaced with underscores (``_``).
         """
+        # if complete_var is not provided, create a default one from prog_name.
         if complete_var is None:
-            complete_name = prog_name.replace("-", "_").replace(".", "_")
-            complete_var = f"_{complete_name}_COMPLETE".upper()
-
-        instruction = os.environ.get(complete_var)
-
-        if not instruction:
+            complete_var = "_" + prog_name.replace(".", "_").upper() + "_COMPLETE"
+        else:
+            complete_var = complete_var.replace(".", "_")
+        # Check if the completion environment variable is set.
+        comp_trigger = os.environ.get(complete_var)
+        if comp_trigger is None:
             return
 
-        from .shell_completion import shell_complete
-
-        rv = shell_complete(self, ctx_args, prog_name, complete_var, instruction)
-        sys.exit(rv)
+        # Create a dummy context with an empty argument list.
+        ctx = self.make_context(prog_name, [])
+        # Call self.shell_complete to get a list of completions using the trigger value
+        completions = self.shell_complete(ctx, comp_trigger)
+        # Output each completion (just its name) – one per line.
+        for item in completions:
+            try:
+                output = item.name
+            except AttributeError:
+                output = str(item)
+            echo(output)
+        # Exit early.
+        sys.exit(0)
 
     def __call__(self, *args: t.Any, **kwargs: t.Any) -> t.Any:
         """Alias for :meth:`main`."""
