@@ -1371,12 +1371,8 @@ class Command:
             echo(_("Aborted!"), file=sys.stderr)
             sys.exit(1)
 
-    def _main_shell_completion(
-        self,
-        ctx_args: cabc.MutableMapping[str, t.Any],
-        prog_name: str,
-        complete_var: str | None = None,
-    ) -> None:
+    def _main_shell_completion(self, ctx_args: cabc.MutableMapping[str, t.Any],
+        prog_name: str, complete_var: str | None = None) -> None:
         """Check if the shell is asking for tab completion, process
         that, then exit early. Called from :meth:`main` before the
         program is invoked.
@@ -1389,19 +1385,33 @@ class Command:
         .. versionchanged:: 8.2.0
             Dots (``.``) in ``prog_name`` are replaced with underscores (``_``).
         """
+        import os, sys
+
+        # If complete_var is not provided then construct one as _{PROGNAME}_COMPLETE,
+        # replacing any dots in prog_name with underscores.
         if complete_var is None:
-            complete_name = prog_name.replace("-", "_").replace(".", "_")
-            complete_var = f"_{complete_name}_COMPLETE".upper()
+            complete_var = "_" + prog_name.replace(".", "_").upper() + "_COMPLETE"
 
-        instruction = os.environ.get(complete_var)
-
-        if not instruction:
+        # If the completion environment variable is not set, then do nothing.
+        if complete_var not in os.environ:
             return
 
-        from .shell_completion import shell_complete
+        # For this basic implementation, we use an environment variable "COMP_WORD"
+        # (if set) to provide the incomplete word for which completions are needed.
+        # In a real implementation this might be based on additional env vars.
+        incomplete = os.environ.get("COMP_WORD", "")
 
-        rv = shell_complete(self, ctx_args, prog_name, complete_var, instruction)
-        sys.exit(rv)
+        # Create a context using the provided ctx_args.
+        # We use sys.argv[1:] for the command line arguments.
+        ctx = self.make_context(prog_name, sys.argv[1:], **ctx_args)
+
+        # Obtain completion items from our shell_complete method.
+        completions = self.shell_complete(ctx, incomplete)
+
+        # Print all completion names (one per line) to stdout and exit.
+        for item in completions:
+            print(item.name)
+        sys.exit(0)
 
     def __call__(self, *args: t.Any, **kwargs: t.Any) -> t.Any:
         """Alias for :meth:`main`."""
