@@ -988,8 +988,15 @@ class Command:
 
         This is a low-level method called by :meth:`get_usage`.
         """
-        pieces = self.collect_usage_pieces(ctx)
-        formatter.write_usage(ctx.command_path, " ".join(pieces))
+        # Get the usage pieces (e.g., options metavar and arguments)
+        usage_pieces = self.collect_usage_pieces(ctx)
+        # Start with the full command path
+        usage = ctx.command_path
+        # Append the usage pieces if they exist
+        if usage_pieces:
+            usage += " " + " ".join(usage_pieces)
+        # Write the usage string using the formatter
+        formatter.write_usage(usage)
 
     def collect_usage_pieces(self, ctx: Context) -> list[str]:
         """Returns all the pieces that go into the usage line and returns
